@@ -10,8 +10,7 @@ MAX_VAULT_MB = "256"
 [[d1_databases]]
 binding = "DB"
 database_name = "ciphernote-sync"
-# Replace with the ID printed by `wrangler d1 create ciphernote-sync`.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "333ca8c9-e536-4378-b956-0ecff000a440"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
