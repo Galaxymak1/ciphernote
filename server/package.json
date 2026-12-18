@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:init": "wrangler d1 execute ciphernote-sync --remote --file=schema.sql",
-    "db:init:local": "wrangler d1 execute ciphernote-sync --local --file=schema.sql",
+    "db:init": "wrangler d1 migrations apply ciphernote-sync --remote",
+    "db:init:local": "wrangler d1 migrations apply ciphernote-sync --local",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

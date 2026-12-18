@@ -25,7 +25,7 @@ npx wrangler login
 
 npx wrangler d1 create ciphernote-sync   # copy the printed database_id into wrangler.toml
 npx wrangler r2 bucket create ciphernote-sync
-npm run db:init                          # creates the tables
+npm run db:init                          # applies migrations/ (creates the tables)
 
 npm run deploy                           # prints the Worker URL
 ```
@@ -36,7 +36,7 @@ Then set the client's default server to that URL by building it with `VITE_SYNC_
 
 | Setting | Where | Default | Purpose |
 |---|---|---|---|
-| `ALLOWED_ORIGINS` | `wrangler.toml` `[vars]` | `*` | Comma-separated origins allowed to call the API. Set it to your app's URL. |
+| `ALLOWED_ORIGINS` | `wrangler.toml` `[vars]` | the live demo and `localhost:5173` | Comma-separated origins allowed to call the API. Set it to your app's URL. |
 | `MAX_VAULT_MB` | `wrangler.toml` `[vars]` | `256` | Storage quota per vault. |
 | `REGISTRATION_KEY` | `npx wrangler secret put REGISTRATION_KEY` | unset | When set, creating a vault requires this key, so strangers can't use your server's storage. Existing vaults keep working. |
 
