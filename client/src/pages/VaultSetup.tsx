@@ -103,6 +103,15 @@ export const VaultSetup = () => {
                     Initialize vault
                 </AppButton>
             </div>
+
+            <button
+                type="button"
+                className="btn btn-link btn-sm text-neutral-content no-underline animate-fade"
+                style={{ animationDelay: "160ms" }}
+                onClick={() => navigate("/join")}
+            >
+                Already use Ciphernote on another device? Join a synced vault
+            </button>
         </div>
     )
 }

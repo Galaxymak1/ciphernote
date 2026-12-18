@@ -1,6 +1,6 @@
 // domain/db/client.ts
 import {DB_NAME, DB_VERSION, STORES} from "./schema"
-import type { VaultRecord, EntryRecord } from "./types"
+import type { VaultRecord, StoredEntry, SyncConfigRecord } from "./types"
 import {type DBSchema, openDB} from "idb";
 
 interface SecureNotesDB extends DBSchema {
@@ -10,8 +10,12 @@ interface SecureNotesDB extends DBSchema {
     }
     entries: {
         key: string
-        value: EntryRecord
+        value: StoredEntry
         indexes: { "by-updatedAt": number }
+    }
+    sync: {
+        key: string
+        value: SyncConfigRecord
     }
 }
 
@@ -29,6 +33,12 @@ export const db = await openDB<SecureNotesDB>(
                     keyPath: "id"
                 })
                 store.createIndex("by-updatedAt", "updatedAt")
+            }
+
+            // v2: sync settings. Entries are re-encrypted to the v2 layout on
+            // the next unlock, since that needs the master key.
+            if (!db.objectStoreNames.contains(STORES.SYNC)) {
+                db.createObjectStore(STORES.SYNC)
             }
         }
     }

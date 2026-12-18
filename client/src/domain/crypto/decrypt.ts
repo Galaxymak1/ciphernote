@@ -2,11 +2,16 @@
 export async function decryptBytes(
     masterKey: CryptoKey,
     cipherText: ArrayBuffer,
-    iv: Uint8Array
+    iv: Uint8Array,
+    additionalData?: Uint8Array
 ): Promise<ArrayBuffer> {
 
     return crypto.subtle.decrypt(
-        { name: "AES-GCM", iv:iv  as unknown as BufferSource },
+        {
+            name: "AES-GCM",
+            iv: iv as unknown as BufferSource,
+            ...(additionalData && { additionalData: additionalData as BufferSource })
+        },
         masterKey,
         cipherText
     )

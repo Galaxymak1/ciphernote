@@ -4,11 +4,13 @@ import {
     XMarkIcon,
     DocumentCheckIcon,
     XCircleIcon,
-    PencilSquareIcon,TrashIcon
+    PencilSquareIcon,TrashIcon,
+    ArrowDownTrayIcon
 } from "@heroicons/react/16/solid";
 import {useNavigate} from "react-router";
 import {useRef, useState} from "react";
-import {entryTypeMeta} from "../../utils/entryType";
+import {entryTypeMeta, formatBytes} from "../../utils/entryType";
+import type {FileInfo} from "../../domain/db/types";
 
 interface EntryCardDetailProps {
     name: string;
@@ -16,7 +18,10 @@ interface EntryCardDetailProps {
     updatedAt: number;
     value: string;
     expiresAt?: number;
-    onSaveEdit: (name : string,value :string) => void;
+    /** Set for file entries: the value is then not shown, and can be downloaded. */
+    file?: FileInfo;
+    onDownload?: () => void;
+    onSaveEdit: (name : string,value? :string) => void;
     onConfirmDelete : () => void;
 }
 
@@ -26,6 +31,8 @@ export const EntryDetailCard = ({
                                     updatedAt,
                                     expiresAt,
                                     value,
+                                    file,
+                                    onDownload,
                                     onSaveEdit,
                                     onConfirmDelete
                                 }: EntryCardDetailProps) => {
@@ -49,7 +56,7 @@ export const EntryDetailCard = ({
     };
 
     const saveEdit = async () => {
-        onSaveEdit(draftName, draftValue);
+        onSaveEdit(draftName, file ? undefined : draftValue);
         setIsEditing(false);
     };
     async function handleCopy() {
@@ -120,63 +127,85 @@ export const EntryDetailCard = ({
 
 
 
-            <div className="flex flex-col gap-1.5">
-                <label className="text-xs uppercase tracking-wide text-neutral-content">
-                    Value
-                </label>
-
-                {isEditing ? (
-                    <textarea
-                        value={draftValue}
-                        onChange={(e) => setDraftValue(e.target.value)}
-                        className="
-                textarea textarea-bordered font-mono w-full
-                focus:border-primary focus:ring-2 focus:ring-primary/30
-            "
-                        rows={4}
-                    />
-                ) : (
-                    <div
-                        className="
-        bg-base-200/60
-        border border-base-content/10
-        rounded-lg
-        p-4
-        font-mono text-sm
-        text-base-content
-        break-all
-    "
-                    >
-                        {value}
+            {file ? (
+                <div className="flex flex-col gap-1.5">
+                    <label className="text-xs uppercase tracking-wide text-neutral-content">
+                        File
+                    </label>
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-base-content/10 bg-base-200/60 p-4">
+                        <div className="min-w-0">
+                            <p className="truncate font-mono text-sm text-base-content">{file.name}</p>
+                            <p className="text-xs text-neutral-content">{formatBytes(file.size)}</p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={onDownload}
+                            className="inline-flex shrink-0 items-center gap-2 rounded-md bg-primary/10 px-3 py-1.5 text-sm text-primary transition hover:bg-primary/20"
+                        >
+                            <ArrowDownTrayIcon className="h-4 w-4" />
+                            Download
+                        </button>
                     </div>
+                </div>
+            ) : (
+                <div className="flex flex-col gap-1.5">
+                    <label className="text-xs uppercase tracking-wide text-neutral-content">
+                        Value
+                    </label>
 
-                )}
+                    {isEditing ? (
+                        <textarea
+                            value={draftValue}
+                            onChange={(e) => setDraftValue(e.target.value)}
+                            className="
+                    textarea textarea-bordered font-mono w-full
+                    focus:border-primary focus:ring-2 focus:ring-primary/30
+                "
+                            rows={4}
+                        />
+                    ) : (
+                        <div
+                            className="
+            bg-base-200/60
+            border border-base-content/10
+            rounded-lg
+            p-4
+            font-mono text-sm
+            text-base-content
+            break-all
+        "
+                        >
+                            {value}
+                        </div>
 
-                {!isEditing && (
-                    <button
-                        type="button"
-                        onClick={handleCopy}
-                        className="
-                inline-flex items-center gap-2 self-start
-                rounded-md px-3 py-1.5 text-sm
-                bg-primary/10 text-primary
-                hover:bg-primary/20 transition
-            "
-                    >
-                        {copied ? (
-                            <>
-                                <CheckIcon className="h-4 w-4" />
-                                Copied
-                            </>
-                        ) : (
-                            <>
-                                <ClipboardDocumentIcon className="h-4 w-4" />
-                                Copy
-                            </>
-                        )}
-                    </button>
-                )}
-            </div>
+                    )}
+
+                    {!isEditing && (
+                        <button
+                            type="button"
+                            onClick={handleCopy}
+                            className="
+                    inline-flex items-center gap-2 self-start
+                    rounded-md px-3 py-1.5 text-sm
+                    bg-primary/10 text-primary
+                    hover:bg-primary/20 transition
+                "
+                        >
+                            {copied ? (
+                                <>
+                                    <CheckIcon className="h-4 w-4" />
+                                    Copied
+                                </>
+                            ) : (
+                                <>
+                                    <ClipboardDocumentIcon className="h-4 w-4" />
+                                    Copy
+                                </>
+                            )}
+                        </button>
+                    )}
+                </div>
+            )}
 
             <div className="flex justify-between items-center text-xs text-neutral-content">
                 <span>

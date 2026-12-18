@@ -3,9 +3,11 @@ import {
     ClockIcon,
     PlusIcon,
     LockClosedIcon,
+    ArrowPathIcon,
 } from "@heroicons/react/16/solid"
 import { NavLink, useSearchParams } from "react-router"
 import { useVaultStore } from "../../store/vaultStore"
+import { useSyncStore, type SyncStatus } from "../../store/syncStore"
 import { entryTypeMeta } from "../../utils/entryType"
 import type { ComponentType, SVGProps } from "react"
 
@@ -20,6 +22,7 @@ type NavItem = {
 const apiMeta = entryTypeMeta("api")
 const secretMeta = entryTypeMeta("secret")
 const noteMeta = entryTypeMeta("note")
+const fileMeta = entryTypeMeta("file")
 
 const NAV: { heading?: string; items: NavItem[] }[] = [
     {
@@ -56,6 +59,13 @@ const NAV: { heading?: string; items: NavItem[] }[] = [
                 iconClass: noteMeta.icon,
                 isActive: (type) => type === "note",
             },
+            {
+                to: "/vault?type=file",
+                label: "Files",
+                Icon: fileMeta.Icon,
+                iconClass: fileMeta.icon,
+                isActive: (type) => type === "file",
+            },
         ],
     },
     {
@@ -71,6 +81,43 @@ const NAV: { heading?: string; items: NavItem[] }[] = [
         ],
     },
 ]
+
+const SYNC_LABEL: Record<SyncStatus, string> = {
+    off: "Off",
+    idle: "Up to date",
+    syncing: "Syncing…",
+    error: "Error",
+}
+
+const SYNC_DOT: Record<SyncStatus, string> = {
+    off: "bg-neutral-content/50",
+    idle: "bg-success",
+    syncing: "bg-info animate-pulse",
+    error: "bg-error",
+}
+
+const SyncLink = () => {
+    const status = useSyncStore((s) => s.status)
+    return (
+        <NavLink
+            to="/vault/sync"
+            className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${
+                    isActive
+                        ? "bg-base-content/10 font-medium text-base-content"
+                        : "text-neutral-content hover:bg-base-content/5 hover:text-base-content"
+                }`
+            }
+        >
+            <ArrowPathIcon className={`w-4 ${status === "syncing" ? "animate-spin" : ""}`} />
+            Sync
+            <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-neutral-content">
+                <span className={`h-1.5 w-1.5 rounded-full ${SYNC_DOT[status]}`} />
+                {SYNC_LABEL[status]}
+            </span>
+        </NavLink>
+    )
+}
 
 export const Sidebar = () => {
     const { setStatus, clearMasterKey } = useVaultStore()
@@ -122,6 +169,8 @@ export const Sidebar = () => {
             </nav>
 
             <div className="mt-4 space-y-2 border-t border-base-content/10 pt-4">
+                <SyncLink />
+
                 <NavLink to="/vault/new" className="btn btn-primary w-full">
                     <PlusIcon className="w-4" />
                     New entry

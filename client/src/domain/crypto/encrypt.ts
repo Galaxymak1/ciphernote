@@ -1,9 +1,13 @@
 import type {EncryptedPayload} from "./types.ts";
 
-export async function encryptBytes(masterKey:CryptoKey,plaintextBytes :Uint8Array):Promise<EncryptedPayload>{
+/**
+ * AES-GCM encrypt. `additionalData` is authenticated but not encrypted: it binds
+ * the ciphertext to its context (e.g. an entry ID) so it cannot be moved elsewhere.
+ */
+export async function encryptBytes(masterKey:CryptoKey,plaintextBytes :Uint8Array, additionalData?: Uint8Array):Promise<EncryptedPayload>{
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const cipher = await crypto.subtle.encrypt(
-        {name: "AES-GCM", iv },
+        {name: "AES-GCM", iv, ...(additionalData && { additionalData: additionalData as BufferSource }) },
         masterKey,
         plaintextBytes as BufferSource
     );

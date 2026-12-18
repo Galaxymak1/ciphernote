@@ -8,6 +8,10 @@ pnpm-debug.log*
 lerna-debug.log*
 
 client/node_modules
+server/node_modules
+server/.wrangler
+server/.dev.vars
+.context
 dist
 dist-ssr
 *.local
