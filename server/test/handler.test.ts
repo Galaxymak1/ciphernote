@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest"
 
-import { DEFAULT_OPTIONS, handleRequest, sha256Hex, type HandlerOptions } from "../src/handler"
+import { clientId, DEFAULT_OPTIONS, handleRequest, sha256Hex, type HandlerOptions } from "../src/handler"
 import { MemoryStore } from "../src/memoryStore"
 
 const VAULT = "0123456789abcdef0123456789abcdef"
@@ -36,7 +36,8 @@ describe("vault creation", () => {
 
     it("refuses to overwrite an existing vault", async () => {
         await createVault()
-        expect((await createVault()).status).toBe(409)
+        const other = await call("POST", `/${VAULT}`, { token: TOKEN, body: bytes(64), headers: { "CF-Connecting-IP": "198.51.100.9" } })
+        expect(other.status).toBe(409)
     })
 
     it("requires the registration key when one is configured", async () => {
@@ -49,6 +50,45 @@ describe("vault creation", () => {
     it("rejects short tokens and malformed vault IDs", async () => {
         expect((await call("POST", `/${VAULT}`, { token: "short", body: bytes(64) })).status).toBe(400)
         expect((await call("POST", "/not-a-vault", { token: TOKEN, body: bytes(64) })).status).toBe(400)
+    })
+})
+
+describe("one vault per client", () => {
+    const createFrom = (ip: string, vaultId: string) =>
+        call("POST", `/${vaultId}`, { token: TOKEN, body: bytes(64), headers: { "CF-Connecting-IP": ip } })
+
+    it("refuses a second vault from the same address", async () => {
+        expect((await createFrom("203.0.113.5", VAULT)).status).toBe(201)
+        const second = await createFrom("203.0.113.5", "a".repeat(32))
+        expect(second.status).toBe(429)
+        expect(((await second.json()) as { error: string }).error).toMatch(/already has a synced vault/)
+        expect((await createFrom("203.0.113.6", "b".repeat(32))).status).toBe(201)
+    })
+
+    it("treats addresses in the same IPv6 /64 as one client", async () => {
+        expect((await createFrom("2001:db8:1:2::10", VAULT)).status).toBe(201)
+        expect((await createFrom("2001:db8:1:2:ffff::1", "a".repeat(32))).status).toBe(429)
+        expect((await createFrom("2001:db8:1:3::10", "b".repeat(32))).status).toBe(201)
+    })
+
+    it("frees the slot when the vault is erased", async () => {
+        await createFrom("203.0.113.5", VAULT)
+        await call("DELETE", `/${VAULT}`, { token: TOKEN })
+        expect((await createFrom("203.0.113.5", "a".repeat(32))).status).toBe(201)
+    })
+
+    it("stores a keyed hash, never the address", async () => {
+        await createFrom("203.0.113.5", VAULT)
+        const stored = JSON.stringify([...store.vaults.values()])
+        expect(stored).not.toContain("203.0.113.5")
+        const request = new Request(BASE, { headers: { "CF-Connecting-IP": "203.0.113.5" } })
+        expect(await clientId(request, "k1")).not.toBe(await clientId(request, "k2"))
+    })
+
+    it("can be turned off", async () => {
+        const options = { ...DEFAULT_OPTIONS, maxVaultsPerClient: 0 }
+        await createVault(options)
+        expect((await call("POST", `/${"a".repeat(32)}`, { token: TOKEN, body: bytes(64) }, options)).status).toBe(201)
     })
 })
 
@@ -135,6 +175,21 @@ describe("entries", () => {
         expect((await put(1, 80)).status).toBe(200)
         expect((await put(2, 90)).status).toBe(200) // replaces the 80-byte version
         expect((await put(3, 20, "11111111-2222-4333-8444-555555555555")).status).toBe(507)
+    })
+
+    it("caps the storage of the whole server, across vaults", async () => {
+        const options = { ...DEFAULT_OPTIONS, maxTotalBytes: 100 }
+        const otherVault = "a".repeat(32)
+        await call("POST", `/${otherVault}`, { token: TOKEN, body: bytes(64), headers: { "CF-Connecting-IP": "198.51.100.9" } })
+        const put = (vaultId: string, id: string, updatedAt: number, size: number) =>
+            call("PUT", `/${vaultId}/entries/${id}?updatedAt=${updatedAt}`, { token: TOKEN, body: bytes(size) }, options)
+
+        expect((await put(VAULT, ENTRY, 1, 60)).status).toBe(200)
+        const full = await put(otherVault, ENTRY, 1, 50)
+        expect(full.status).toBe(507)
+        expect(((await full.json()) as { error: string }).error).toMatch(/server is full/)
+        expect((await put(otherVault, ENTRY, 1, 40)).status).toBe(200)
+        expect((await put(VAULT, ENTRY, 2, 55)).status).toBe(200) // replacing frees the old size
     })
 
     it("erases everything when the vault is deleted", async () => {

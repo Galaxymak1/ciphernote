@@ -2,6 +2,7 @@ import type { EntryRow, EntryWrite, SyncStore, VaultRow } from "./store"
 
 interface MemoryVault extends VaultRow {
     record: Uint8Array
+    creator: string
     seq: number
     entries: Map<string, EntryRow>
 }
@@ -16,10 +17,14 @@ export class MemoryStore implements SyncStore {
         return vault ? { id: vault.id, tokenHash: vault.tokenHash } : null
     }
 
-    async createVault(vaultId: string, tokenHash: string, record: Uint8Array): Promise<boolean> {
+    async createVault(vaultId: string, tokenHash: string, record: Uint8Array, creator: string): Promise<boolean> {
         if (this.vaults.has(vaultId)) return false
-        this.vaults.set(vaultId, { id: vaultId, tokenHash, record, seq: 0, entries: new Map() })
+        this.vaults.set(vaultId, { id: vaultId, tokenHash, record, creator, seq: 0, entries: new Map() })
         return true
+    }
+
+    async countVaultsByCreator(creator: string): Promise<number> {
+        return [...this.vaults.values()].filter((v) => v.creator === creator).length
     }
 
     async getVaultRecord(vaultId: string): Promise<Uint8Array | null> {
@@ -51,6 +56,12 @@ export class MemoryStore implements SyncStore {
         if (!vault) return 0
         let total = 0
         for (const e of vault.entries.values()) total += e.size
+        return total
+    }
+
+    async totalBytesAll(): Promise<number> {
+        let total = 0
+        for (const id of this.vaults.keys()) total += await this.totalBytes(id)
         return total
     }
 

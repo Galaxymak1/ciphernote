@@ -6,6 +6,8 @@ compatibility_date = "2026-12-01"
 # Comma-separated origins allowed to call the API, e.g. "https://ciphernote-foqr.vercel.app".
 ALLOWED_ORIGINS = "https://ciphernote-foqr.vercel.app,http://localhost:5173"
 MAX_VAULT_MB = "256"
+MAX_TOTAL_GB = "10"
+MAX_VAULTS_PER_CLIENT = "1"
 
 [[d1_databases]]
 binding = "DB"

@@ -65,7 +65,7 @@ master key (random AES-256) ─────────────────�
 - **Malicious code in the page** (XSS, a hostile dependency, or a browser extension) while the vault is unlocked — the master key is in memory at that point.
 - **A weak passphrase.** PBKDF2 raises the cost of brute force but cannot save a guessable passphrase. The built-in generator produces 6-word passphrases to encourage strong ones.
 - **A compromised device** (keyloggers, malware). Client-side crypto trusts the client.
-- **Metadata visible to the sync server**: how many entries you have, their encrypted sizes (roughly revealing file sizes), when they change, and your IP address.
+- **Metadata visible to the sync server**: how many entries you have, their encrypted sizes (roughly revealing file sizes), when they change, and your IP address. It keeps a keyed hash of the address that created each vault, to allow one vault per client.
 - **Offline brute force after a server breach.** Someone holding both the sync server's data and your sync code can try passphrases against the wrapped master key, just as they could with a copy of your browser's IndexedDB. A strong passphrase is what protects you.
 
 These trade-offs are inherent to browser-based, server-free encryption and are stated deliberately rather than hidden.

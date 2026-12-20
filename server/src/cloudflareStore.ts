@@ -38,14 +38,22 @@ export class CloudflareStore implements SyncStore {
         return row ? { id: row.id, tokenHash: row.token_hash } : null
     }
 
-    async createVault(vaultId: string, tokenHash: string, record: Uint8Array): Promise<boolean> {
+    async createVault(vaultId: string, tokenHash: string, record: Uint8Array, creator: string): Promise<boolean> {
         const result = await this.db
             .prepare(
-                "INSERT INTO vaults (id, token_hash, record, seq, created_at) VALUES (?1, ?2, ?3, 0, ?4) ON CONFLICT (id) DO NOTHING"
+                "INSERT INTO vaults (id, token_hash, record, seq, created_at, creator) VALUES (?1, ?2, ?3, 0, ?4, ?5) ON CONFLICT (id) DO NOTHING"
             )
-            .bind(vaultId, tokenHash, record, Date.now())
+            .bind(vaultId, tokenHash, record, Date.now(), creator)
             .run()
         return result.meta.changes === 1
+    }
+
+    async countVaultsByCreator(creator: string): Promise<number> {
+        const row = await this.db
+            .prepare("SELECT COUNT(*) AS count FROM vaults WHERE creator = ?1")
+            .bind(creator)
+            .first<{ count: number }>()
+        return row?.count ?? 0
     }
 
     async getVaultRecord(vaultId: string): Promise<Uint8Array | null> {
@@ -97,6 +105,13 @@ export class CloudflareStore implements SyncStore {
         const row = await this.db
             .prepare("SELECT COALESCE(SUM(size), 0) AS total FROM entries WHERE vault_id = ?1")
             .bind(vaultId)
+            .first<{ total: number }>()
+        return row?.total ?? 0
+    }
+
+    async totalBytesAll(): Promise<number> {
+        const row = await this.db
+            .prepare("SELECT COALESCE(SUM(size), 0) AS total FROM entries")
             .first<{ total: number }>()
         return row?.total ?? 0
     }

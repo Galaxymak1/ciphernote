@@ -9,6 +9,12 @@ export interface HandlerOptions {
     maxBlobBytes: number
     /** Total ciphertext a single vault may store, in bytes. */
     maxVaultBytes: number
+    /** Total ciphertext the whole server may store, across every vault, in bytes. */
+    maxTotalBytes: number
+    /** How many vaults one client (network address) may create. 0 means no limit. */
+    maxVaultsPerClient: number
+    /** Secret mixed into the hash of client addresses, so stored hashes can't be reversed. */
+    clientHashKey?: string
 }
 
 export const MiB = 1024 * 1024
@@ -18,6 +24,9 @@ export const DEFAULT_OPTIONS: HandlerOptions = {
     // A 10 MiB file plus its encrypted metadata, GCM tags and framing.
     maxBlobBytes: 10 * MiB + 64 * 1024,
     maxVaultBytes: 256 * MiB,
+    // 10 GB, the R2 free tier. Decimal GB, the unit Cloudflare bills in.
+    maxTotalBytes: 10_000_000_000,
+    maxVaultsPerClient: 1,
 }
 
 const MAX_VAULT_RECORD_BYTES = 4 * 1024
@@ -38,6 +47,20 @@ class HttpError extends Error {
 export async function sha256Hex(value: string): Promise<string> {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")
+}
+
+/**
+ * Identifies the client that creates a vault without storing its address:
+ * a keyed hash of its IP. IPv6 is reduced to its /64 prefix, which is what
+ * one household or device is usually given, so rotating addresses inside it
+ * still counts as the same client.
+ */
+export async function clientId(request: Request, hashKey = ""): Promise<string> {
+    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown"
+    const network = ip.includes(":")
+        ? ip.split(":").slice(0, 4).join(":")
+        : ip
+    return sha256Hex(`${hashKey}|${network}`)
 }
 
 function constantTimeEqual(a: string, b: string): boolean {
@@ -145,7 +168,17 @@ async function route(request: Request, store: SyncStore, options: HandlerOptions
         const token = bearerToken(request)
         if (token.length < 32) throw new HttpError(400, "Sync token too short")
         const record = await readBody(request, MAX_VAULT_RECORD_BYTES)
-        const created = await store.createVault(vaultId, await sha256Hex(token), record)
+        const creator = await clientId(request, options.clientHashKey)
+        if (
+            options.maxVaultsPerClient > 0 &&
+            (await store.countVaultsByCreator(creator)) >= options.maxVaultsPerClient
+        ) {
+            throw new HttpError(
+                429,
+                "This network already has a synced vault on this server. Erase its server copy first, or host your own sync server."
+            )
+        }
+        const created = await store.createVault(vaultId, await sha256Hex(token), record, creator)
         if (!created) throw new HttpError(409, "Vault already exists")
         return json({ ok: true }, 201)
     }
@@ -232,6 +265,10 @@ async function entryRoute(
         size = body.byteLength
         const used = (await store.totalBytes(vaultId)) - (previous?.size ?? 0)
         if (used + size > options.maxVaultBytes) throw new HttpError(507, "Vault storage quota exceeded")
+        const serverUsed = (await store.totalBytesAll()) - (previous?.size ?? 0)
+        if (serverUsed + size > options.maxTotalBytes) {
+            throw new HttpError(507, "The sync server is full")
+        }
         // Each version gets its own object, so a losing concurrent write never
         // overwrites the winner's ciphertext.
         blobKey = `${vaultId}/${entryId}/${updatedAt}`

@@ -10,15 +10,26 @@ export interface Env {
     REGISTRATION_KEY?: string
     /** Per-vault storage quota in MiB. */
     MAX_VAULT_MB?: string
+    /** Storage cap for the whole server, across every vault, in GB (decimal). */
+    MAX_TOTAL_GB?: string
+    /** Vaults one network address may create; "0" for no limit. */
+    MAX_VAULTS_PER_CLIENT?: string
+    /** Secret: key for hashing client addresses. */
+    CLIENT_HASH_KEY?: string
 }
 
 function optionsFrom(env: Env): HandlerOptions {
     const quota = Number(env.MAX_VAULT_MB)
+    const total = Number(env.MAX_TOTAL_GB)
+    const perClient = Number(env.MAX_VAULTS_PER_CLIENT ?? DEFAULT_OPTIONS.maxVaultsPerClient)
     return {
         ...DEFAULT_OPTIONS,
         allowedOrigins: (env.ALLOWED_ORIGINS ?? "*").split(",").map((o) => o.trim()).filter(Boolean),
         registrationKey: env.REGISTRATION_KEY || undefined,
         maxVaultBytes: Number.isFinite(quota) && quota > 0 ? quota * MiB : DEFAULT_OPTIONS.maxVaultBytes,
+        maxTotalBytes: Number.isFinite(total) && total > 0 ? total * 1e9 : DEFAULT_OPTIONS.maxTotalBytes,
+        maxVaultsPerClient: Number.isInteger(perClient) && perClient >= 0 ? perClient : DEFAULT_OPTIONS.maxVaultsPerClient,
+        clientHashKey: env.CLIENT_HASH_KEY || undefined,
     }
 }
 
