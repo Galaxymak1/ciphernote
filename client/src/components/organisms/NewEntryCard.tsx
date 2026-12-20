@@ -1,13 +1,16 @@
 import { useState } from "react"
 import { AppButton } from "../atoms/AppButton"
-import { CalendarDaysIcon } from "@heroicons/react/16/solid"
+import { CalendarDaysIcon, ArrowUpTrayIcon } from "@heroicons/react/16/solid"
+import { MAX_FILE_BYTES } from "../../domain/entries/entryCodec"
+import { formatBytes } from "../../utils/entryType"
 import "cally"
 import { DayPicker } from "react-day-picker"
 
 export type NewEntryPayload = {
     name: string
-    value: string
-    type: "secret" | "api" | "note"
+    value?: string
+    file?: File
+    type: "secret" | "api" | "note" | "file"
     expiresAt?: number
 }
 
@@ -21,8 +24,26 @@ export const NewEntryCard = ({ onSubmit, loading }: Props) => {
     const [value, setValue] = useState("")
     const [type, setType] = useState<NewEntryPayload["type"]>("secret")
     const [expiresAt, setExpiresAt] = useState<Date | undefined>(undefined)
+    const [file, setFile] = useState<File | null>(null)
+    const [fileError, setFileError] = useState<string | null>(null)
 
-    const isValid = name.trim().length > 0 && value.trim().length > 0
+    const hasContent = type === "file" ? file !== null : value.trim().length > 0
+    const isValid = name.trim().length > 0 && hasContent
+
+    function handleFileChange(picked: File | undefined) {
+        setFileError(null)
+        if (!picked) {
+            setFile(null)
+            return
+        }
+        if (picked.size > MAX_FILE_BYTES) {
+            setFile(null)
+            setFileError(`That file is ${formatBytes(picked.size)}; the limit is 10 MB.`)
+            return
+        }
+        setFile(picked)
+        if (!name.trim()) setName(picked.name.slice(0, 40))
+    }
 
     function handleDateChange(date: Date | undefined) {
         setExpiresAt(date)
@@ -33,8 +54,8 @@ export const NewEntryCard = ({ onSubmit, loading }: Props) => {
 
         onSubmit({
             name: name.trim(),
-            value,
             type,
+            ...(type === "file" ? { file: file! } : { value }),
             ...(expiresAt && { expiresAt: expiresAt.getTime() })
         })
     }
@@ -43,6 +64,7 @@ export const NewEntryCard = ({ onSubmit, loading }: Props) => {
         { value: "secret", label: "Secret" },
         { value: "api", label: "API key" },
         { value: "note", label: "Note" },
+        { value: "file", label: "File" },
     ]
 
     return (
@@ -66,7 +88,7 @@ export const NewEntryCard = ({ onSubmit, loading }: Props) => {
 
             <div className="flex flex-col gap-1.5">
                 <label className="text-xs uppercase tracking-wide text-neutral-content">Type</label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-4 gap-2">
                     {types.map((t) => (
                         <button
                             key={t.value}
@@ -84,19 +106,44 @@ export const NewEntryCard = ({ onSubmit, loading }: Props) => {
                 </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-                <label className="text-xs uppercase tracking-wide text-neutral-content">Value</label>
-                <textarea
-                    value={value}
-                    onChange={(e) => setValue(e.target.value)}
-                    rows={5}
-                    spellCheck={false}
-                    className="textarea textarea-bordered w-full resize-none font-mono text-sm focus:border-primary"
-                    placeholder="Paste the secret value here"
-                />
-            </div>
+            {type === "file" ? (
+                <div className="flex flex-col gap-1.5">
+                    <label className="text-xs uppercase tracking-wide text-neutral-content">
+                        File <span className="normal-case opacity-70">(up to 10 MB)</span>
+                    </label>
+                    <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-base-content/20 bg-base-200/40 px-4 py-6 text-center transition hover:border-primary/50">
+                        <ArrowUpTrayIcon className="h-6 w-6 text-neutral-content" />
+                        {file ? (
+                            <span className="text-sm">
+                                <span className="font-medium break-all">{file.name}</span>
+                                <span className="block text-xs text-neutral-content">{formatBytes(file.size)}</span>
+                            </span>
+                        ) : (
+                            <span className="text-sm text-neutral-content">Choose a file to encrypt</span>
+                        )}
+                        <input
+                            type="file"
+                            className="hidden"
+                            onChange={(e) => handleFileChange(e.target.files?.[0])}
+                        />
+                    </label>
+                    {fileError && <p className="text-xs text-error">{fileError}</p>}
+                </div>
+            ) : (
+                <div className="flex flex-col gap-1.5">
+                    <label className="text-xs uppercase tracking-wide text-neutral-content">Value</label>
+                    <textarea
+                        value={value}
+                        onChange={(e) => setValue(e.target.value)}
+                        rows={5}
+                        spellCheck={false}
+                        className="textarea textarea-bordered w-full resize-none font-mono text-sm focus:border-primary"
+                        placeholder="Paste the secret value here"
+                    />
+                </div>
+            )}
 
-            {(type === "secret" || type === "api") && (
+            {(type === "secret" || type === "api" || type === "file") && (
                 <div className="flex flex-col gap-1.5">
                     <label className="text-xs uppercase tracking-wide text-neutral-content">
                         Expiration date <span className="normal-case opacity-70">(optional)</span>

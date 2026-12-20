@@ -7,6 +7,8 @@ import {RequireUnlocked, RequireVault} from "./guards.tsx";
 import {App} from "../App.tsx";
 import {EntryCreate} from "../components/templates/EntryCreate.tsx";
 import {EntryDetails} from "../components/templates/EntryDetails.tsx";
+import {SyncSettings} from "../pages/SyncSettings.tsx";
+import {JoinVault} from "../pages/JoinVault.tsx";
 
 
 export const router = createBrowserRouter([
@@ -18,6 +20,7 @@ export const router = createBrowserRouter([
 
             { path: "setup", element: <VaultSetup /> },
             { path: "unlock", element: <Unlock /> },
+            { path: "join", element: <JoinVault /> },
 
             {
                 element: <RequireVault />,
@@ -32,6 +35,7 @@ export const router = createBrowserRouter([
                                     { index: true, element: <VaultHome /> },
                                     { path: "new", element: <EntryCreate/> },
                                     { path: "entry/:id", element: <EntryDetails /> },
+                                    { path: "sync", element: <SyncSettings /> },
                                 ],
                             },
                         ],

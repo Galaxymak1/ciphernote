@@ -1,0 +1,20 @@
+name = "ciphernote-sync"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Comma-separated origins allowed to call the API, e.g. "https://ciphernote-foqr.vercel.app".
+ALLOWED_ORIGINS = "https://ciphernote-foqr.vercel.app,http://localhost:5173"
+MAX_VAULT_MB = "256"
+MAX_TOTAL_GB = "10"
+MAX_VAULTS_PER_CLIENT = "1"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ciphernote-sync"
+database_id = "333ca8c9-e536-4378-b956-0ecff000a440"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "ciphernote-sync"

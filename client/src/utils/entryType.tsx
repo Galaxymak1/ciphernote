@@ -1,7 +1,7 @@
-import { KeyIcon, DocumentTextIcon, CommandLineIcon } from "@heroicons/react/16/solid"
+import { KeyIcon, DocumentTextIcon, CommandLineIcon, PaperClipIcon } from "@heroicons/react/16/solid"
 import type { ComponentType, SVGProps } from "react"
 
-export type EntryType = "secret" | "api" | "note"
+export type EntryType = "secret" | "api" | "note" | "file"
 
 interface TypeMeta {
     label: string
@@ -35,6 +35,13 @@ const META: Record<string, TypeMeta> = {
         icon: "text-primary",
         chip: "bg-primary/10",
         Icon: DocumentTextIcon,
+    },
+    file: {
+        label: "File",
+        badge: "badge-warning",
+        icon: "text-warning",
+        chip: "bg-warning/10",
+        Icon: PaperClipIcon,
     },
 }
 
@@ -72,4 +79,11 @@ export function relativeTime(ts: number): string {
     const day = Math.round(hr / 24)
     if (day < 7) return `${day}d ago`
     return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+}
+
+/** Human file size ("512 B", "1.4 MB"). */
+export function formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }

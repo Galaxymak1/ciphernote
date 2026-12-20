@@ -4,11 +4,14 @@ import {EntryCard} from "../components/molecules/EntryCard.tsx";
 import type {VaultEntryMeta} from "../domain/db/types.ts";
 import {useNavigate, useSearchParams} from "react-router";
 import {MagnifyingGlassIcon, PlusIcon, InboxIcon} from "@heroicons/react/16/solid";
+import {useVaultStore} from "../store/vaultStore.ts";
+import {useSyncStore} from "../store/syncStore.ts";
 
 const TITLES: Record<string, string> = {
     secret: "Secrets",
     api: "API keys",
     note: "Notes",
+    file: "Files",
 }
 
 export const VaultHome = () => {
@@ -16,7 +19,9 @@ export const VaultHome = () => {
     const [loading, setLoading] = useState(true)
     const [query, setQuery] = useState("")
     const [now] = useState(() => Date.now())
-    const entryService = useMemo(() => new EntriesService(), [])
+    const masterKey = useVaultStore((s) => s.masterKey)
+    const syncRevision = useSyncStore((s) => s.revision)
+    const entryService = useMemo(() => new EntriesService(masterKey), [masterKey])
     const navigate = useNavigate()
     const [params] = useSearchParams();
 
@@ -48,7 +53,7 @@ export const VaultHome = () => {
             setLoading(false)
         }
         load()
-    }, [entryService])
+    }, [entryService, syncRevision])
 
     if (loading) {
         return (
@@ -101,7 +106,7 @@ export const VaultHome = () => {
             {isEmptyVault ? (
                 <EmptyState
                     title="Your vault is empty"
-                    subtitle="Store your first secret, API key, or note — encrypted on this device."
+                    subtitle="Store your first secret, API key, note, or file — encrypted on this device."
                     actionLabel="Create your first entry"
                     onAction={() => navigate("/vault/new")}
                 />

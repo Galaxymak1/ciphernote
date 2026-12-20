@@ -1,26 +1,28 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { EntriesService } from "../../domain/entries/entriesService";
 import { useVaultStore } from "../../store/vaultStore";
-import type { EntryRecord } from "../../domain/db/types";
+import { useSyncStore } from "../../store/syncStore";
+import type { VaultEntryMeta } from "../../domain/db/types";
 import { EntryDetailCard } from "../molecules/EntryDetailCard";
 import { toast } from "react-toastify";
 import {useNavigate, useParams} from "react-router";
 
 export const EntryDetails = () => {
     const [value, setValue] = useState("");
-    const [entry, setEntry] = useState<EntryRecord | null>(null);
+    const [entry, setEntry] = useState<VaultEntryMeta | null>(null);
     const [loading, setLoading] = useState(false);
 
     const navigate = useNavigate();
     const { id } = useParams<{ id: string }>();
     const { masterKey } = useVaultStore();
+    const syncRevision = useSyncStore((s) => s.revision);
 
     const entryService = useMemo(
         () => new EntriesService(masterKey),
         [masterKey]
     );
 
-    const loadEntryDetails = async () => {
+    const loadEntryDetails = useCallback(async () => {
         if (!id) {
             toast.error("Invalid entry ID");
             navigate("/vault");
@@ -30,29 +32,24 @@ export const EntryDetails = () => {
             setLoading(true);
 
             const entry = await entryService.getEntry(id);
-            if (!entry) {
-                toast.error("Entry not found");
-                navigate("/vault");
-                return;
-            }
-
-            const decryptedValue =
-                await entryService.getDecryptedValue(id);
+            // A file's contents are decrypted only when downloaded.
+            const decryptedValue = entry.file
+                ? ""
+                : await entryService.getDecryptedValue(id);
 
             setEntry(entry);
             setValue(decryptedValue);
         } catch {
-            toast.error("Failed to load entry");
+            toast.error("Entry not found");
             navigate("/vault");
         } finally {
             setLoading(false);
         }
-    };
+    }, [id, entryService, navigate]);
 
     useEffect(() => {
-
         loadEntryDetails();
-    }, [id, entryService, navigate]);
+    }, [loadEntryDetails, syncRevision]);
 
     const handleDelete = async () => {
         try {
@@ -65,7 +62,7 @@ export const EntryDetails = () => {
         }
 
     }
-    const handleSaveEdit = async (name: string,value:string) => {
+    const handleSaveEdit = async (name: string,value?:string) => {
         try {
             await entryService.updateEntry(id!, {
                 name: name,
@@ -78,7 +75,22 @@ export const EntryDetails = () => {
         }
 
     }
-    if (loading) {
+    const handleDownload = async () => {
+        if (!entry?.file) return
+        try {
+            const bytes = await entryService.getFileBytes(entry.id)
+            const url = URL.createObjectURL(new Blob([bytes], { type: entry.file.mime }))
+            const link = document.createElement("a")
+            link.href = url
+            link.download = entry.file.name
+            link.click()
+            // Give the browser a moment to start the download before freeing the plaintext.
+            setTimeout(() => URL.revokeObjectURL(url), 1000)
+        } catch {
+            toast.error("Failed to decrypt file");
+        }
+    }
+    if (loading && !entry) {
         return (
             <div className="flex justify-center pt-10">
                 <div className="surface w-full max-w-md rounded-2xl p-6 space-y-5">
@@ -104,11 +116,14 @@ export const EntryDetails = () => {
         <div className="px-2">
             <div className="flex justify-center pt-10">
                 <EntryDetailCard
+                    key={`${entry.id}:${entry.updatedAt}`}
                     name={entry.name}
                     type={entry.type}
                     updatedAt={entry.updatedAt}
                     expiresAt={entry.expiresAt}
                     value={value}
+                    file={entry.file}
+                    onDownload={handleDownload}
                     onSaveEdit={handleSaveEdit}
                     onConfirmDelete={handleDelete}
                 />
